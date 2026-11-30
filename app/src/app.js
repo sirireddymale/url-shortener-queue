@@ -3,7 +3,7 @@ const { pool } = require('./db');
 const redis = require('./redis');
 const { encode } = require('./base62');
 const { clickQueue } = require('./queue');
-
+const rateLimit = require('./rateLimit');
 const app = express();
 app.use(express.json());
 
@@ -11,7 +11,7 @@ const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
 
 app.get('/health', (req, res) => res.send('ok'));
 
-app.post('/shorten', async (req, res) => {
+app.post('/shorten', rateLimit({ prefix: 'shorten', limit: Number(process.env.SHORTEN_LIMIT || 20) }), async (req, res) => {
   let parsed;
   try {
     parsed = new URL((req.body || {}).url);
@@ -40,7 +40,7 @@ app.get('/stats/:code', async (req, res) => {
 });
 
 // This route must stay LAST, after /health and /stats
-app.get('/:code', async (req, res) => {
+app.get('/:code', rateLimit({ prefix: 'redirect', limit: Number(process.env.REDIRECT_LIMIT || 600) }), async (req, res) => {
   const { code } = req.params;
   const key = `url:${code}`;
 
