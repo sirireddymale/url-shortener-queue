@@ -138,14 +138,16 @@ Prometheus scrapes the API every 5 seconds, and the Grafana dashboard shows p95 
 
 ## Load test results
 
-Tested with [k6](https://k6.io) on my laptop (all services running in Docker on the same machine), ramping up to 500 virtual users over 3 minutes with 100% redirect traffic across 50 links.
+Tested with [k6](https://k6.io) on my laptop, ramping from 0 to 300 virtual users over 3 minutes (30s to 50 users, 1m to 200, 1m to 300, 30s ramp-down). All traffic was redirects spread across 50 short links, with rate limits raised so the test was not throttled.
 
-| Configuration | Requests/sec | p95 latency | Error rate |
-|---|---|---|---|
-| Redis cache OFF | RPS_OFF | P95_OFF | ERR_OFF |
-| Redis cache ON | RPS_ON | P95_ON | ERR_ON |
+| Configuration | Requests/sec | Avg latency | p95 latency | Total requests | Error rate |
+|---|---|---|---|---|---|
+| Redis cache OFF | 706 | 217 ms | 406 ms | 127,535 | 0% |
+| Redis cache ON | 1,381 | 111 ms | 203 ms | 249,461 | 0% |
 
-Hardware: HARDWARE_DESCRIPTION. These numbers come from a single laptop and show relative improvement, not production capacity.
+**Result:** caching roughly doubled throughput (about 1.96x) and cut p95 latency in half, with zero failed requests.
+
+**Caveats:** k6, the API, worker, PostgreSQL, Redis, Prometheus and Grafana all ran on the same machine under Docker Desktop. The test sends requests with no pauses, so latencies reflect a saturated system. These numbers show the relative improvement from caching, not production capacity. The cache hit ratio is close to 100% after warm-up because the test only uses 50 links.
 
 ![k6 results](docs/k6-results.png)
 
